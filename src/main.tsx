@@ -11,6 +11,7 @@ import "./styles/table.css";
 import "./styles/command.css";
 import "./styles/final.css";
 import "./styles/hub.css";
+import "./styles/motion.css";
 
 document.addEventListener("contextmenu", (event) => event.preventDefault(), true);
 document.addEventListener("dragstart", (event) => {
