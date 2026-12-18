@@ -34,8 +34,14 @@ export function IconBtn({ label, icon, onClick, danger, disabled }: { label: str
 }
 
 export function Modal({ title, children, onClose }: { title: string; children: ReactNode; onClose: () => void }) {
+  const [leaving, setLeaving] = useState(false);
+  const close = () => {
+    if (leaving) return;
+    setLeaving(true);
+    window.setTimeout(onClose, 190);
+  };
   return (
-    <div className="cmd-modal" role="dialog" aria-modal="true" aria-label={title} onClick={onClose}>
+    <div className={`cmd-modal${leaving ? " leaving" : ""}`} role="dialog" aria-modal="true" aria-label={title} onClick={close}>
       <div className="cmd-sheet" onClick={(e) => e.stopPropagation()}>
         <h2>{title}</h2>
         {children}

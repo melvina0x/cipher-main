@@ -1,0 +1,90 @@
+/* Motion layer: screen-to-screen curtain, modal and HUD entrances, micro-interactions. Loaded last. */
+
+@keyframes riseIn { from { opacity: 0; transform: translateY(12px); } }
+@keyframes screenIn { from { opacity: 0; transform: translateY(14px) scale(0.995); } }
+
+/* every screen rises in when it mounts (screens are swapped, so a mount is a screen change) */
+.screen,
+[id$="-screen"] { animation: screenIn 0.45s cubic-bezier(0.22, 0.7, 0.3, 1) both; }
+
+/* ---------- the curtain between screens: a dark cover, then a brass light sweep ---------- */
+.veil { position: fixed; inset: 0; z-index: 150; pointer-events: none; overflow: hidden; }
+.veil::before {
+  content: ""; position: absolute; inset: 0; opacity: 0;
+  background: radial-gradient(120% 90% at 50% 45%, #100a06 55%, #050302 100%);
+}
+.veil.out::before { animation: veilCover 0.23s ease-in forwards; }
+.veil.in::before { animation: veilReveal 0.42s ease-out forwards; }
+.veil::after {
+  content: ""; position: absolute; top: -20%; bottom: -20%; left: 0; width: 22%;
+  transform: skewX(-14deg) translateX(-160%);
+  background: linear-gradient(90deg, transparent, #ffb34d2b 42%, #ffd98a5c 50%, #ffb34d2b 58%, transparent);
+  filter: blur(6px);
+}
+.veil.out::after,
+.veil.in::after { animation: veilSweep 0.55s cubic-bezier(0.5, 0, 0.3, 1) forwards; }
+@keyframes veilCover { from { opacity: 0; } to { opacity: 1; } }
+@keyframes veilReveal { from { opacity: 1; } to { opacity: 0; } }
+@keyframes veilSweep { to { transform: skewX(-14deg) translateX(700%); } }
+
+/* ---------- modals: fade in over a rising sheet, and fall away when dismissed ---------- */
+.cmd-modal { animation: modalFade 0.22s ease-out; }
+.cmd-sheet { animation: sheetIn 0.32s cubic-bezier(0.2, 0.9, 0.3, 1.12); }
+.cmd-modal.leaving { animation: modalAway 0.19s ease-in forwards; }
+.cmd-modal.leaving .cmd-sheet { animation: sheetAway 0.19s ease-in forwards; }
+@keyframes modalFade { from { opacity: 0; } }
+@keyframes sheetIn { from { opacity: 0; transform: translateY(26px) scale(0.96); } }
+@keyframes modalAway { to { opacity: 0; } }
+@keyframes sheetAway { to { opacity: 0; transform: translateY(14px) scale(0.97); } }
+
+/* settings rows cascade in */
+.set-list > * { animation: riseIn 0.38s cubic-bezier(0.22, 0.7, 0.3, 1) both; }
+.set-list > *:nth-child(1) { animation-delay: 0.02s; }
+.set-list > *:nth-child(2) { animation-delay: 0.05s; }
+.set-list > *:nth-child(3) { animation-delay: 0.08s; }
+.set-list > *:nth-child(4) { animation-delay: 0.11s; }
+.set-list > *:nth-child(5) { animation-delay: 0.14s; }
+.set-list > *:nth-child(6) { animation-delay: 0.17s; }
+.set-list > *:nth-child(7) { animation-delay: 0.2s; }
+.set-list > *:nth-child(8) { animation-delay: 0.23s; }
+.set-list > *:nth-child(9) { animation-delay: 0.26s; }
+.set-list > *:nth-child(n + 10) { animation-delay: 0.29s; }
+
+/* ---------- HUD: buttons settle in, the active commander breathes ---------- */
+.brass { transition: transform 0.16s ease, filter 0.2s ease; }
+.hud-btn { transition: transform 0.16s ease, filter 0.2s ease; }
+.hud-btn:active:not(:disabled) { transform: translateY(0) scale(0.92); }
+.hud-top > * { animation: hudDrop 0.5s cubic-bezier(0.22, 0.7, 0.3, 1) both; }
+.hud-top > *:nth-child(2) { animation-delay: 0.08s; }
+@keyframes hudDrop { from { opacity: 0; transform: translateY(-14px); } }
+
+.cmd .ptag { animation: riseIn 0.45s cubic-bezier(0.22, 0.7, 0.3, 1) both; }
+.cmd .ptag.foe { animation-delay: 0.06s; }
+.cmd .ptag.me { animation-delay: 0.14s; }
+.ptag.active .ptag-art { animation: turnBreath 2.6s ease-in-out infinite; }
+@keyframes turnBreath {
+  0%, 100% { box-shadow: 0 0 0 2px #000, 0 0 16px #ffb34d99, 0 6px 14px #000b; }
+  50% { box-shadow: 0 0 0 2px #000, 0 0 27px #ffcf8dd4, 0 6px 14px #000b; }
+}
+
+/* ---------- home scene: the menu and the player card cascade in ---------- */
+.scene .menu-col > * { animation: riseIn 0.5s cubic-bezier(0.22, 0.7, 0.3, 1) both; }
+.scene .menu-col > *:nth-child(1) { animation-delay: 0.05s; }
+.scene .menu-col > *:nth-child(2) { animation-delay: 0.11s; }
+.scene .menu-col > *:nth-child(3) { animation-delay: 0.17s; }
+.scene .menu-col > *:nth-child(4) { animation-delay: 0.23s; }
+.scene .menu-col > *:nth-child(5) { animation-delay: 0.29s; }
+.scene .menu-col > *:nth-child(6) { animation-delay: 0.35s; }
+.scene .menu-col > *:nth-child(7) { animation-delay: 0.41s; }
+.scene .menu-col > *:nth-child(n + 8) { animation-delay: 0.47s; }
+.pcard { animation: riseIn 0.5s 0.06s cubic-bezier(0.22, 0.7, 0.3, 1) both; }
+
+@media (prefers-reduced-motion: reduce) {
+  .screen, [id$="-screen"], .cmd-modal, .cmd-sheet, .set-list > *,
+  .scene .menu-col > *, .hud-top > *, .ptag, .veil::before, .veil::after,
+  .ptag.active .ptag-art {
+    animation: none !important;
+    transition: none !important;
+  }
+  .veil { display: none; }
+}

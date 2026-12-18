@@ -55,6 +55,19 @@ export function App() {
   const session = useSession();
   const [save, setSave] = useState<SaveData>(() => loadSave());
   const [screen, setScreen] = useState<Screen>("boot");
+  const [veil, setVeil] = useState<"" | "out" | "in">("");
+  const screenRef = useRef(screen);
+  screenRef.current = screen;
+  /** Cross-screen transition: cover with the veil, swap the screen underneath, then reveal. */
+  const go = useCallback((next: Screen) => {
+    if (screenRef.current === next) return;
+    setVeil("out");
+    window.setTimeout(() => {
+      setScreen(next);
+      setVeil("in");
+      window.setTimeout(() => setVeil(""), 480);
+    }, 250);
+  }, []);
   const [ctx, setCtx] = useState<BattleCtx | null>(null);
   const [debrief, setDebrief] = useState<DebriefData | null>(null);
   const [battleKey, setBattleKey] = useState(0);
@@ -184,7 +197,7 @@ export function App() {
       },
     });
     setBattleKey((k) => k + 1);
-    setScreen("battle");
+    go("battle");
   };
 
   // ---------- ranked: matched to the bot nearest your rating; only this mode moves the rating ----------
@@ -200,7 +213,7 @@ export function App() {
       config: { mission: "coastline", profile: bot.id, upgrades: [], roster: [], seed: randSeed() },
     });
     setBattleKey((k) => k + 1);
-    setScreen("battle");
+    go("battle");
   };
   /** Record a finished ranked match and show the result on the debrief. */
   const settleRanked = (bot: { name: string }) => {
@@ -224,7 +237,7 @@ export function App() {
         campaign: { pos: null, done: [], ups: [], roster: [], stars: {}, nodeStartSnapshot: null, seed: randSeed(), routeHistory: [], reconPending: false, clearPending: false },
       }));
     }
-    setScreen("map");
+    go("map");
   };
 
   const openNode = (id: string) => {
@@ -264,13 +277,13 @@ export function App() {
         }));
       }
       setBattleKey((k) => k + 1);
-      setScreen("briefing");
+      go("briefing");
     }
   };
 
   const deployFromBriefing = () => {
     if (ctx) trackEvent("battle_start", { mode: "challenge", mission_id: ctx.config.mission });
-    setScreen("battle");
+    go("battle");
   };
 
   const supplyPick = (u: UpgradeId) => {
@@ -361,7 +374,7 @@ export function App() {
         };
       });
     }
-    setScreen("debrief");
+    go("debrief");
   };
 
   const afterVictory = () => {
@@ -384,11 +397,11 @@ export function App() {
       });
       if (n.final) {
         trackEvent("campaign_complete");
-        setScreen("home");
+        go("home");
         setCtx(null);
         return;
       }
-      setScreen("map");
+      go("map");
     } else {
       // normal and ranked: another battle with a fresh seed
       if (ctx?.mode === "ranked") startRanked();
@@ -402,15 +415,15 @@ export function App() {
     if (ctx.mode === "normal") { startNormal(ctx.config.mission); return; }
     setCtx({ ...ctx, config: { ...ctx.config, roster: ctx.snapshot, seed: randSeed() } });
     setBattleKey((k) => k + 1);
-    setScreen("battle");
+    go("battle");
   };
 
   const retreat = () => {
     if (ctx?.mode === "challenge") {
-      setScreen("map");
+      go("map");
     } else {
       // a guest has no home screen: leaving a match goes back to the start
-      setScreen(session.address ? "home" : "login");
+      go(session.address ? "home" : "login");
     }
     setCtx(null);
   };
@@ -440,11 +453,12 @@ export function App() {
   const battleHud: BattleHud = { name: myName, ranked: ctx?.mode === "ranked", settings: settingsProps, onRestart: restartBattle, onExit: exitBattle };
 
   // ---------- boot flow ----------
-  if (screen === "boot") return <Boot onDone={() => setScreen("login")} />;
+  const veilEl = <div className={`veil ${veil}`} aria-hidden="true" />;
+
+  if (screen === "boot") return <>{veilEl}<Boot onDone={() => go("login")} /></>;
 
   return (
     <>
-      {screen !== "battle" && screen !== "duel" && screen !== "login" && <Ambient />}
       {(screen === "normal-setup" || screen === "map" || screen === "briefing" || screen === "ranked-setup") && (
         <nav className="topnav" aria-label="Game controls">
           <IconBtn label="Settings" icon="gear" onClick={() => setSettingsOpen(true)} />
@@ -461,7 +475,7 @@ export function App() {
             }));
             // guests go straight to deploy; accounts land on the home screen
             if (guest) startNormal("coastline");
-            else setScreen("home");
+            else go("home");
           }}
         />
       )}
@@ -477,18 +491,16 @@ export function App() {
           rating={rating.player?.rating ?? null}
           career={careerFor(save.career?.xp ?? 0)}
           campaign={{ started: !!save.campaign, cleared: save.campaign?.done.length ?? 0, stars: Object.values(save.campaign?.stars ?? {}).reduce((a, b) => a + b, 0), next: save.campaign ? availableNodes(save.campaign.pos, save.campaign.done).map((id) => nodeById(id).name).join(" or ") : "" }}
-          onRanked={() => setScreen("ranked-setup")}
+          onRanked={() => go("ranked-setup")}
           onProfile={() => setProfileOpen(true)}
           onSettings={() => setSettingsOpen(true)}
-          onSignIn={() => setScreen("login")}
-          onNormal={() => setScreen("normal-setup")}
+          onSignIn={() => go("login")}
+          onNormal={() => go("normal-setup")}
           onChallenge={startCampaign}
           onLeaderboard={() => setScreen("leaderboard")}
-          onMultiplayer={() => (session.address ? setScreen("duel") : setScreen("login"))}
         />
       )}
 
-      {screen === "duel" && <Duel onExit={() => { if (window.location.hash.startsWith("#duel=")) history.replaceState(null, "", window.location.pathname); setScreen("home"); }} />}
       {screen === "leaderboard" && <Leaderboard me={rating.player} onBack={() => setScreen("home")} />}
       {profileOpen && rating.player && <ProfilePanel player={rating.player} portrait={portraitFor(myName, "")} onClose={() => setProfileOpen(false)} />}
       {settingsOpen && (
@@ -498,20 +510,20 @@ export function App() {
             account: session.address ? shortAddress(session.address) : "Guest",
             record: `${save.stats.battlesWon}W-${save.stats.battlesLost}L`,
             signedIn: !!session.address,
-            onSignOut: () => { void session.logout(); setScreen("login"); },
-            onSignIn: () => setScreen("login"),
-            onReset: () => { wipeSave(); update(() => freshSave()); setScreen("home"); },
+            onSignOut: () => { void session.logout(); go("login"); },
+            onSignIn: () => go("login"),
+            onReset: () => { wipeSave(); update(() => freshSave()); go("home"); },
           }}
           onClose={() => setSettingsOpen(false)}
         />
       )}
 
       {screen === "normal-setup" && (
-        <NormalSetup onPick={startNormal} onBack={() => setScreen("home")} />
+        <NormalSetup onPick={startNormal} onBack={() => go("home")} />
       )}
 
       {screen === "ranked-setup" && (
-        <NormalSetup only="coastline" onPick={startRanked} onBack={() => setScreen("home")} />
+        <NormalSetup only="coastline" onPick={startRanked} onBack={() => go("home")} />
       )}
 
       {screen === "map" && save.campaign && (
@@ -522,7 +534,7 @@ export function App() {
           onReconChoice={reconChoice}
           onAbandon={() => {
             trackEvent("campaign_abandon");
-            setScreen("home");
+            go("home");
           }}
         />
       )}
@@ -535,7 +547,7 @@ export function App() {
           ups={ctx.config.upgrades}
           tutorial={ctx.tutorial}
           onDeploy={deployFromBriefing}
-          onBack={() => setScreen("map")}
+          onBack={() => go("map")}
         />
       )}
 
@@ -559,7 +571,7 @@ export function App() {
           onRedeploy={redeploy}
           onRetreat={retreat}
           guest={!session.address}
-          onSignIn={() => { setCtx(null); setScreen("login"); }}
+          onSignIn={() => { setCtx(null); go("login"); }}
         />
       )}
     </>
